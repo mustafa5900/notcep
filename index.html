@@ -24,12 +24,12 @@ async function gonder(metin) {
   mesajEkle("user", metin); gecmis.push({ role: "user", text: metin });
   const bekle = mesajEkle("ai", "Düşünüyor...");
   try {
-    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch("/api/chat", { signal: AbortSignal.timeout(80000), method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })), messages: gecmis }) });
     const v = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
     bekle.textContent = v.cevap; gecmis.push({ role: "ai", text: v.cevap });
-  } catch (e) { bekle.remove(); gecmis.pop(); $("sohbetHata").textContent = e.message; }
+  } catch (e) { bekle.remove(); gecmis.pop(); $("sohbetHata").textContent = e.name === "TimeoutError" ? "Çok uzun sürdü, tekrar dene." : e.message; }
   $("gonderBtn").disabled = false; $("mesajlar").scrollTop = $("mesajlar").scrollHeight;
 }
 $("gonderBtn").onclick = () => gonder($("mesaj").value);
@@ -114,7 +114,12 @@ textarea:focus{outline:none;border-color:var(--mor)}
 .ozet h3{color:#b45309}
 .sorular{background:linear-gradient(135deg,#e8f0ff,#ecfeff);border:1px solid #bfdbfe}
 .sorular h3{color:#1d4ed8}
-.soru{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:12px;padding:12px 14px;margin-top:10px;box-shadow:0 2px 8px rgba(59,130,246,.08)}
+.soru{background:#fff;border-radius:12px;padding:12px 14px;margin-top:10px;box-shadow:0 2px 8px rgba(59,130,246,.08)}
+.sust{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.stext{flex:1;padding-top:3px}
+.arti{flex:none;width:32px;height:32px;border-radius:50%;border:2px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:20px;font-weight:700;line-height:1;cursor:pointer}
+.arti:hover{background:#dbeafe}
+.cevap{display:none;margin-top:10px;margin-left:42px;padding:10px 12px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
 .no{flex:none;width:30px;height:30px;border-radius:50%;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
 .rozet{display:inline-block;font-size:13px;padding:5px 12px;border-radius:20px;margin-top:18px}
 .ai{background:#dbeafe;color:#1d4ed8}.demo{background:#fef3c7;color:#92400e}
@@ -213,7 +218,7 @@ footer{text-align:center;color:var(--gri);padding:24px;font-size:14px}
   <p>NotCep, öğrencilerin uzun ve dağınık ders notlarını daha kısa, anlaşılır ve tekrar edilebilir hale getirmesi için hazırlanmış küçük bir yapay zekâ projesidir. Sınav haftasında onlarca sayfalık notu baştan okumak yerine, önce özetine bakmak, sonra kendini test etmek çok daha verimlidir. NotCep tam olarak bunu kolaylaştırır.</p>
   <div class="ozellikler">
     <div class="oz"><b>📝 Akıllı Özet</b>Notlarındaki önemli noktaları çıkarır, kısa bir özet hazırlar.</div>
-    <div class="oz"><b>❓ Tekrar Soruları</b>Konuyu ne kadar anladığını görmen için 5 açık uçlu soru üretir.</div>
+    <div class="oz"><b>❓ Tekrar Soruları</b>Konuyu ne kadar anladığını görmen için 5 soru üretir; "+" tuşuna basınca cevabını görürsün.</div>
     <div class="oz"><b>💬 Yapay Zekâ ile Çalış</b>Notlarını yapay zekâya verip onunla sohbet ederek çalışırsın.</div>
   </div>
   <p>Notlarını yazabilir, yapıştırabilir ya da PDF, Word, Excel dosyası ve defter fotoğrafı yükleyebilirsin. Telefonda kamerayla fotoğraf çekip el yazılı notlarını bile okutabilirsin.</p>
@@ -249,9 +254,9 @@ function kucukResim(file) { // büyük fotoğrafları küçült
   return new Promise((ok, no) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const o = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      const o = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
       c.width = img.width * o; c.height = img.height * o; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
+      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.8).split(",")[1]);
     };
     img.onerror = () => no(new Error("Resim açılamadı."));
     img.src = url;
@@ -284,26 +289,32 @@ async function dosyalariEkle(liste) {
 btn.addEventListener("click", async () => {
   const hata = $("hata"), sonuc = $("sonuc");
   hata.textContent = ""; sonuc.style.display = "none";
-  btn.disabled = true; btn.textContent = "Özetleniyor...";
+  btn.disabled = true; let sn = 0; btn.textContent = "Özetleniyor... 0 sn";
+  const sayac = setInterval(() => { sn++; btn.textContent = "Özetleniyor... " + sn + " sn" + (gorseller.length && sn > 5 ? " (resim/PDF okumak biraz sürer)" : ""); }, 1000);
   try {
-    const r = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch("/api/summarize", { signal: AbortSignal.timeout(80000), method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })) }) });
     const v = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
     $("ozet").textContent = v.ozet;
     $("sorular").innerHTML = "";
     v.sorular.forEach((s, i) => {
+      const q = typeof s === "string" ? { soru: s, cevap: "" } : s;
       const d = document.createElement("div"); d.className = "soru";
+      const ust = document.createElement("div"); ust.className = "sust";
       const n = document.createElement("span"); n.className = "no"; n.textContent = i + 1; n.style.background = renkler[i % 5];
-      const t = document.createElement("span"); t.textContent = s;
-      d.append(n, t); $("sorular").appendChild(d);
+      const t = document.createElement("span"); t.className = "stext"; t.textContent = q.soru;
+      const bt = document.createElement("button"); bt.className = "arti"; bt.textContent = "+"; bt.title = "Cevabı göster"; bt.setAttribute("aria-expanded", "false");
+      const c = document.createElement("div"); c.className = "cevap"; c.textContent = q.cevap || "Bu soru için cevap üretilemedi.";
+      ust.onclick = () => { const ac = c.style.display === "block"; c.style.display = ac ? "none" : "block"; bt.textContent = ac ? "+" : "−"; bt.title = ac ? "Cevabı göster" : "Cevabı gizle"; bt.setAttribute("aria-expanded", String(!ac)); };
+      ust.append(n, t, bt); d.append(ust, c); $("sorular").appendChild(d);
     });
     const rz = $("rozet");
     rz.className = "rozet " + (v.mod === "ai" ? "ai" : "demo");
     rz.textContent = v.mod === "ai" ? "Gerçek yapay zekâ ile oluşturuldu (Google Gemini)" : "Demo modu: gerçek yapay zekâ değil, basit bir kelime-sıklığı yöntemi kullanıldı" + (v.uyari ? " | Gemini hatası: " + v.uyari : "");
     sonuc.style.display = "block"; sonuc.scrollIntoView({ behavior: "smooth" });
-  } catch (e) { hata.textContent = e.message; }
-  btn.disabled = false; btn.textContent = "Notlarımı Özetle";
+  } catch (e) { hata.textContent = e.name === "TimeoutError" ? "Çok uzun sürdü, tekrar dene." : e.message; }
+  clearInterval(sayac); btn.disabled = false; btn.textContent = "Notlarımı Özetle";
 });
 
 // ---- Sekmeler ----

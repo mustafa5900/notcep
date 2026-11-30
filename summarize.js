@@ -4,13 +4,15 @@ const { cagir, anahtar, hataMetni } = require("./gemini.js");
 async function geminiOzet(text, files) {
   const prompt =
     "Sen bir öğrenci asistanısın. Aşağıdaki ders notlarını Türkçe olarak ayrıntılı bir özete dönüştür: 3-4 kısa paragraf, toplam yaklaşık 10-15 cümle olsun; ana başlıkları, önemli kavram ve tanımları, örnekleri ve sıralamayı (tarih, aşama vb.) koru. Paragrafları boş satırla ayır. Sonra " +
-    "konuyla ilgili tam 5 tekrar sorusu hazırla. Ekte görsel/PDF varsa içindeki yazıları (el yazısı dahil) oku ve onları da kullan. " +
-    'Sadece şu JSON biçiminde cevap ver: {"ozet":"...","sorular":["...","...","...","...","..."]}\n\nDERS NOTLARI:\n' + (text || "(Notlar ekteki dosyalarda)");
+    "konuyla ilgili tam 5 tekrar sorusu hazırla ve her sorunun doğru cevabını 1-3 cümleyle yaz. Ekte görsel/PDF varsa içindeki yazıları (el yazısı dahil) oku ve onları da kullan. " +
+    'Sadece şu JSON biçiminde cevap ver: {"ozet":"...","sorular":[{"soru":"...","cevap":"..."}]}\n\nDERS NOTLARI:\n' + (text || "(Notlar ekteki dosyalarda)");
   const parts = [{ text: prompt }, ...files.map(f => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
-  const { metin } = await cagir({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { ozet: { type: "STRING" }, sorular: { type: "ARRAY", items: { type: "STRING" } } }, required: ["ozet", "sorular"] } } });
+  const { metin } = await cagir({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { ozet: { type: "STRING" }, sorular: { type: "ARRAY", items: { type: "OBJECT", properties: { soru: { type: "STRING" }, cevap: { type: "STRING" } }, required: ["soru", "cevap"] } } }, required: ["ozet", "sorular"] } } });
   const out = JSON.parse(metin.replace(/^```json|```$/g, "").trim());
   if (!out.ozet || !Array.isArray(out.sorular)) throw new Error("Beklenmeyen cevap");
-  return { ozet: String(out.ozet), sorular: out.sorular.slice(0, 5).map(String), mod: "ai" };
+  const sorular = out.sorular.slice(0, 5).map(q => typeof q === "string" ? { soru: q, cevap: "" } : { soru: String(q.soru || ""), cevap: String(q.cevap || "") }).filter(q => q.soru);
+  if (!sorular.length) throw new Error("Beklenmeyen cevap");
+  return { ozet: String(out.ozet), sorular, mod: "ai" };
 }
 
 // Demo: gerçek yapay zekâ DEĞİL. Kelime sıklığına dayalı basit bir yöntem.
@@ -31,7 +33,11 @@ function demoOzet(text) {
     k => `"${k}" konusunun diğer kavramlarla ilişkisi nedir?`,
     k => `"${k}" hakkında en önemli nokta sence nedir?`,
   ];
-  const sorular = sablon.map((f, i) => f(anahtar[i] || anahtar[0] || "bu konu"));
+  const sorular = sablon.map((f, i) => {
+    const k = anahtar[i] || anahtar[0] || "bu konu";
+    const cevap = cumleler.find(c => c.toLowerCase().includes(k)) || ozet;
+    return { soru: f(k), cevap };
+  });
   return { ozet, sorular, mod: "demo" };
 }
 
