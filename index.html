@@ -339,7 +339,7 @@ btn.addEventListener("click", async () => {
     });
     const rz = $("rozet");
     rz.className = "rozet " + (v.mod === "ai" ? "ai" : "demo");
-    rz.textContent = v.mod === "ai" ? "Gerçek yapay zekâ ile oluşturuldu (Google Gemini)" : "Demo modu: gerçek yapay zekâ değil, basit bir kelime-sıklığı yöntemi kullanıldı";
+    rz.textContent = v.mod === "ai" ? "Gerçek yapay zekâ ile oluşturuldu (Google Gemini)" : "Demo modu: gerçek yapay zekâ değil, basit bir kelime-sıklığı yöntemi kullanıldı" + (v.uyari ? " | Gemini hatası: " + v.uyari : "");
     sonuc.style.display = "block"; sonuc.scrollIntoView({ behavior: "smooth" });
   } catch (e) { hata.textContent = e.message; }
   btn.disabled = false; btn.textContent = "Notlarımı Özetle";

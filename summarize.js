@@ -1,28 +1,14 @@
-// NotCep - özetleme mantığı. Hem yerelde (server.js) hem Vercel'de çalışır.
-// API anahtarı SADECE sunucuda (ortam değişkeni) tutulur, tarayıcıya gitmez.
+// NotCep - özetleme. API anahtarı SADECE sunucuda (ortam değişkeni) tutulur.
+const { cagir, anahtar, hataMetni } = require("./gemini.js");
 
-const MODEL = "gemini-2.5-flash";
-
-async function geminiOzet(text, files, key) {
+async function geminiOzet(text, files) {
   const prompt =
     "Sen bir öğrenci asistanısın. Aşağıdaki ders notlarını Türkçe olarak 3-5 cümlelik kısa bir özete dönüştür " +
     "ve konuyla ilgili tam 5 tekrar sorusu hazırla. Ekte görsel/PDF varsa içindeki yazıları (el yazısı dahil) oku ve onları da kullan. " +
     'Sadece şu JSON biçiminde cevap ver: {"ozet":"...","sorular":["...","...","...","...","..."]}\n\nDERS NOTLARI:\n' + (text || "(Notlar ekteki dosyalarda)");
   const parts = [{ text: prompt }, ...files.map(f => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
-  const r = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: { responseMimeType: "application/json" },
-      }),
-    }
-  );
-  if (!r.ok) throw new Error("Gemini hatası: " + r.status);
-  const data = await r.json();
-  const out = JSON.parse(data.candidates[0].content.parts[0].text);
+  const { metin } = await cagir({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } });
+  const out = JSON.parse(metin.replace(/^```json|```$/g, "").trim());
   if (!out.ozet || !Array.isArray(out.sorular)) throw new Error("Beklenmeyen cevap");
   return { ozet: String(out.ozet), sorular: out.sorular.slice(0, 5).map(String), mod: "ai" };
 }
@@ -56,13 +42,16 @@ module.exports = async function handler(req, res) {
   const files = ((req.body && req.body.files) || []).filter(f => f && izinli.includes(f.mime) && typeof f.data === "string").slice(0, 5);
   if (!files.length && text.length < 50) return res.status(400).json({ hata: "Lütfen en az 50 karakterlik bir not gir ya da dosya/resim ekle." });
   if (text.length > 20000) return res.status(400).json({ hata: "Not çok uzun (en fazla 20000 karakter)." });
-  const key = process.env.GEMINI_API_KEY;
+  const key = anahtar();
   if (files.length && !key) return res.status(400).json({ hata: "Resim ve PDF okumak için gerçek yapay zekâ (GEMINI_API_KEY) gerekir. Demo modunda sadece yazı, Word ve Excel çalışır." });
-  try {
-    if (key) return res.status(200).json(await geminiOzet(text, files, key));
-  } catch (e) {
-    console.error(e.message);
-    if (files.length) return res.status(502).json({ hata: "Yapay zekâ şu an cevap veremedi, biraz sonra tekrar dene." });
+  let uyari = "";
+  if (key) {
+    try { return res.status(200).json(await geminiOzet(text, files)); }
+    catch (e) {
+      console.error(e.message);
+      uyari = e instanceof SyntaxError ? "Yapay zekâ cevabı okunamadı, tekrar dene." : hataMetni(e);
+      if (files.length) return res.status(502).json({ hata: uyari });
+    }
   }
-  res.status(200).json(demoOzet(text));
+  res.status(200).json({ ...demoOzet(text), uyari });
 };

@@ -11,7 +11,7 @@ try {
   });
 } catch {}
 
-const ROTALAR = { "/api/summarize": require("./summarize.js"), "/api/chat": require("./chat.js"), "/api/quiz": require("./quiz.js") };
+const ROTALAR = { "/api/summarize": require("./summarize.js"), "/api/chat": require("./chat.js"), "/api/quiz": require("./quiz.js"), "/api/durum": require("./durum.js") };
 const TIPLER = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
 
 http.createServer((req, res) => {
