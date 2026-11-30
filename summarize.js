@@ -3,8 +3,8 @@ const { cagir, anahtar, hataMetni } = require("./gemini.js");
 
 async function geminiOzet(text, files) {
   const prompt =
-    "Sen bir öğrenci asistanısın. Aşağıdaki ders notlarını Türkçe olarak 3-5 cümlelik kısa bir özete dönüştür " +
-    "ve konuyla ilgili tam 5 tekrar sorusu hazırla. Ekte görsel/PDF varsa içindeki yazıları (el yazısı dahil) oku ve onları da kullan. " +
+    "Sen bir öğrenci asistanısın. Aşağıdaki ders notlarını Türkçe olarak ayrıntılı bir özete dönüştür: 3-4 kısa paragraf, toplam yaklaşık 10-15 cümle olsun; ana başlıkları, önemli kavram ve tanımları, örnekleri ve sıralamayı (tarih, aşama vb.) koru. Paragrafları boş satırla ayır. Sonra " +
+    "konuyla ilgili tam 5 tekrar sorusu hazırla. Ekte görsel/PDF varsa içindeki yazıları (el yazısı dahil) oku ve onları da kullan. " +
     'Sadece şu JSON biçiminde cevap ver: {"ozet":"...","sorular":["...","...","...","...","..."]}\n\nDERS NOTLARI:\n' + (text || "(Notlar ekteki dosyalarda)");
   const parts = [{ text: prompt }, ...files.map(f => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
   const { metin } = await cagir({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { ozet: { type: "STRING" }, sorular: { type: "ARRAY", items: { type: "STRING" } } }, required: ["ozet", "sorular"] } } });
@@ -21,7 +21,7 @@ function demoOzet(text) {
   const sayac = {};
   kelimeler.forEach(k => { if (!DURAK.has(k)) sayac[k] = (sayac[k] || 0) + 1; });
   const puan = c => (c.toLowerCase().match(/[a-zçğıöşü]{4,}/g) || []).reduce((t, k) => t + (sayac[k] || 0), 0) / Math.sqrt(c.length);
-  const secilen = cumleler.map((c, i) => ({ c, i, p: puan(c) })).sort((a, b) => b.p - a.p).slice(0, 3).sort((a, b) => a.i - b.i);
+  const secilen = cumleler.map((c, i) => ({ c, i, p: puan(c) })).sort((a, b) => b.p - a.p).slice(0, Math.min(6, Math.max(3, Math.ceil(cumleler.length / 5)))).sort((a, b) => a.i - b.i);
   const ozet = (secilen.length ? secilen.map(s => s.c) : [text.slice(0, 200)]).join(" ");
   const anahtar = Object.keys(sayac).sort((a, b) => sayac[b] - sayac[a]).slice(0, 5);
   const sablon = [

@@ -11,7 +11,7 @@ try {
   });
 } catch {}
 
-const ROTALAR = { "/api/summarize": require("./summarize.js"), "/api/chat": require("./chat.js"), "/api/quiz": require("./quiz.js"), "/api/durum": require("./durum.js") };
+const ROTALAR = { "/api/summarize": require("./summarize.js"), "/api/chat": require("./chat.js"), "/api/durum": require("./durum.js") };
 const TIPLER = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
 
 http.createServer((req, res) => {
@@ -26,6 +26,7 @@ http.createServer((req, res) => {
     });
     return;
   }
+  if (req.url === "/saglik") return res.end("ok");
   if (req.url !== "/" && req.url !== "/index.html") { res.statusCode = 404; return res.end("Bulunamadı"); }
   fs.readFile(path.join(__dirname, "index.html"), (err, veri) => {
     if (err) { res.statusCode = 404; return res.end("index.html bulunamadı"); }

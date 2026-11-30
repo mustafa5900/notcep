@@ -6,6 +6,12 @@ function anahtar() {
   return (process.env.GEMINI_API_KEY || "").trim().replace(/^["']+|["']+$/g, "").trim();
 }
 
+// Gemini 2.5 modelleri varsayılan olarak "düşünür", bu da yavaşlatır. Kısa işler için kapatıyoruz.
+function hizli(govde, model) {
+  if (!/2\.5-flash/.test(model)) return govde;
+  return { ...govde, generationConfig: { ...(govde.generationConfig || {}), thinkingConfig: { thinkingBudget: 0 } } };
+}
+
 async function cagir(govde) {
   const key = anahtar();
   let son = { kod: 0, mesaj: "bilinmeyen hata" };
@@ -16,7 +22,7 @@ async function cagir(govde) {
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify(govde),
+          body: JSON.stringify(hizli(govde, m)),
         });
       } catch (e) { son = { kod: 0, mesaj: e.message }; break; }
       if (r.ok) {
@@ -29,7 +35,7 @@ async function cagir(govde) {
       son = { kod: r.status, mesaj };
       console.error("Gemini hatası", m, r.status, mesaj);
       if (/API key/i.test(mesaj) || r.status === 401 || r.status === 403) { const err = new Error(son.mesaj); err.kod = son.kod; throw err; }
-      if (r.status === 503 && deneme === 0) { await bekle(1500); continue; }
+      if (r.status === 503 && deneme === 0) { await bekle(800); continue; }
       break; // 404/429/diğer: sıradaki modele geç
     }
   }

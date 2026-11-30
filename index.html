@@ -5,43 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NotCep – Ders çalışmanın kolay yolu</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js">
-// ---- Mini test ----
-$("testBtn").onclick = async () => {
-  const tb = $("testBtn"); $("hata").textContent = ""; tb.disabled = true; tb.textContent = "Test hazırlanıyor...";
-  try {
-    const r = await fetch("/api/quiz", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })) }) });
-    const v = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
-    testCiz(v.sorular);
-  } catch (e) { $("hata").textContent = e.message; }
-  tb.disabled = false; tb.textContent = "🧪 Mini Test Hazırla";
-};
-function testCiz(sorular) {
-  const alan = $("testAlani"); alan.innerHTML = "";
-  const kart = document.createElement("div"); kart.className = "kart test";
-  const h = document.createElement("h3"); h.textContent = "🧪 Mini Test"; kart.appendChild(h);
-  const skor = document.createElement("div"); skor.className = "skor";
-  let cevaplanan = 0, dogru = 0;
-  sorular.forEach((q, i) => {
-    const d = document.createElement("div"); d.className = "tsoru";
-    const p = document.createElement("p"); p.className = "tbaslik"; p.textContent = (i + 1) + ". " + q.soru; d.appendChild(p);
-    const ac = document.createElement("div"); ac.className = "tacik";
-    q.secenekler.forEach((s, j) => {
-      const b = document.createElement("button"); b.className = "sec"; b.textContent = String.fromCharCode(65 + j) + ") " + s;
-      b.onclick = () => {
-        if (d.dataset.bitti) return; d.dataset.bitti = "1"; cevaplanan++;
-        if (j === q.dogru) { dogru++; b.classList.add("dogru"); } else { b.classList.add("yanlis"); d.children[q.dogru + 1].classList.add("dogru"); }
-        ac.textContent = (j === q.dogru ? "✅ Doğru! " : "❌ Yanlış. ") + q.aciklama; ac.style.display = "block";
-        if (cevaplanan === sorular.length) skor.textContent = "Skorun: " + dogru + " / " + sorular.length + (dogru === sorular.length ? " 🎉" : "");
-      };
-      d.appendChild(b);
-    });
-    d.appendChild(ac); kart.appendChild(d);
-  });
-  kart.appendChild(skor); alan.appendChild(kart); kart.scrollIntoView({ behavior: "smooth" });
-}
-
 // ---- Sekmeler ----
 function sekme(sohbet) {
   $("sekOzet").classList.toggle("aktif", !sohbet); $("sekSohbet").classList.toggle("aktif", sohbet);
@@ -225,14 +188,13 @@ footer{text-align:center;color:var(--gri);padding:24px;font-size:14px}
   </div>
 
   <div id="ozetAlani">
-    <div class="satir"><button class="btn" id="ozetBtn">Notlarımı Özetle</button><button class="btn btn2" id="testBtn">🧪 Mini Test Hazırla</button><span class="say" id="say">0 karakter</span></div>
+    <div class="satir"><button class="btn" id="ozetBtn">Notlarımı Özetle</button><span class="say" id="say">0 karakter</span></div>
     <div class="hata" id="hata"></div>
     <div id="sonuc">
-      <div class="kart ozet"><h3>📝 Özet</h3><p id="ozet" style="margin:0"></p></div>
+      <div class="kart ozet"><h3>📝 Özet</h3><p id="ozet" style="margin:0;white-space:pre-wrap"></p></div>
       <div class="kart sorular"><h3>❓ Tekrar Soruları</h3><div id="sorular"></div></div>
       <span class="rozet" id="rozet"></span>
     </div>
-    <div id="testAlani"></div>
   </div>
 
   <div class="sohbet" id="sohbetAlani">
@@ -252,7 +214,6 @@ footer{text-align:center;color:var(--gri);padding:24px;font-size:14px}
   <div class="ozellikler">
     <div class="oz"><b>📝 Akıllı Özet</b>Notlarındaki önemli noktaları çıkarır, kısa bir özet hazırlar.</div>
     <div class="oz"><b>❓ Tekrar Soruları</b>Konuyu ne kadar anladığını görmen için 5 açık uçlu soru üretir.</div>
-    <div class="oz"><b>🧪 Mini Test</b>Notlarından 4 şıklı bir test hazırlar; cevapladıkça doğru-yanlışı ve açıklamayı görürsün.</div>
     <div class="oz"><b>💬 Yapay Zekâ ile Çalış</b>Notlarını yapay zekâya verip onunla sohbet ederek çalışırsın.</div>
   </div>
   <p>Notlarını yazabilir, yapıştırabilir ya da PDF, Word, Excel dosyası ve defter fotoğrafı yükleyebilirsin. Telefonda kamerayla fotoğraf çekip el yazılı notlarını bile okutabilirsin.</p>
