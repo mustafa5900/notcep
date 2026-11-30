@@ -11,7 +11,7 @@ try {
   });
 } catch {}
 
-const ROTALAR = { "/api/summarize": require("./api/summarize.js"), "/api/chat": require("./api/chat.js"), "/api/quiz": require("./api/quiz.js") };
+const ROTALAR = { "/api/summarize": require("./summarize.js"), "/api/chat": require("./chat.js"), "/api/quiz": require("./quiz.js") };
 const TIPLER = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml" };
 
 http.createServer((req, res) => {
@@ -26,10 +26,10 @@ http.createServer((req, res) => {
     });
     return;
   }
-  const dosya = path.join(__dirname, "public", req.url === "/" ? "index.html" : path.normalize(req.url).replace(/^(\.\.[\/\\])+/, ""));
-  fs.readFile(dosya, (err, veri) => {
-    if (err) { res.statusCode = 404; return res.end("Bulunamadı"); }
-    res.setHeader("Content-Type", TIPLER[path.extname(dosya)] || "application/octet-stream");
+  if (req.url !== "/" && req.url !== "/index.html") { res.statusCode = 404; return res.end("Bulunamadı"); }
+  fs.readFile(path.join(__dirname, "index.html"), (err, veri) => {
+    if (err) { res.statusCode = 404; return res.end("index.html bulunamadı"); }
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.end(veri);
   });
-}).listen(3000, () => console.log("NotCep çalışıyor: http://localhost:3000" + (process.env.GEMINI_API_KEY ? " (Gemini AÇIK)" : " (DEMO modu)")));
+}).listen(process.env.PORT || 3000, () => console.log("NotCep çalışıyor: http://localhost:" + (process.env.PORT || 3000) + (process.env.GEMINI_API_KEY ? " (Gemini AÇIK)" : " (DEMO modu)")));

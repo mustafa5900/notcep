@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotCep – Ders çalışmanın kolay yolu</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.2/mammoth.browser.min.js">
+// ---- Mini test ----
+$("testBtn").onclick = async () => {
+  const tb = $("testBtn"); $("hata").textContent = ""; tb.disabled = true; tb.textContent = "Test hazırlanıyor...";
+  try {
+    const r = await fetch("/api/quiz", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })) }) });
+    const v = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
+    testCiz(v.sorular);
+  } catch (e) { $("hata").textContent = e.message; }
+  tb.disabled = false; tb.textContent = "🧪 Mini Test Hazırla";
+};
+function testCiz(sorular) {
+  const alan = $("testAlani"); alan.innerHTML = "";
+  const kart = document.createElement("div"); kart.className = "kart test";
+  const h = document.createElement("h3"); h.textContent = "🧪 Mini Test"; kart.appendChild(h);
+  const skor = document.createElement("div"); skor.className = "skor";
+  let cevaplanan = 0, dogru = 0;
+  sorular.forEach((q, i) => {
+    const d = document.createElement("div"); d.className = "tsoru";
+    const p = document.createElement("p"); p.className = "tbaslik"; p.textContent = (i + 1) + ". " + q.soru; d.appendChild(p);
+    const ac = document.createElement("div"); ac.className = "tacik";
+    q.secenekler.forEach((s, j) => {
+      const b = document.createElement("button"); b.className = "sec"; b.textContent = String.fromCharCode(65 + j) + ") " + s;
+      b.onclick = () => {
+        if (d.dataset.bitti) return; d.dataset.bitti = "1"; cevaplanan++;
+        if (j === q.dogru) { dogru++; b.classList.add("dogru"); } else { b.classList.add("yanlis"); d.children[q.dogru + 1].classList.add("dogru"); }
+        ac.textContent = (j === q.dogru ? "✅ Doğru! " : "❌ Yanlış. ") + q.aciklama; ac.style.display = "block";
+        if (cevaplanan === sorular.length) skor.textContent = "Skorun: " + dogru + " / " + sorular.length + (dogru === sorular.length ? " 🎉" : "");
+      };
+      d.appendChild(b);
+    });
+    d.appendChild(ac); kart.appendChild(d);
+  });
+  kart.appendChild(skor); alan.appendChild(kart); kart.scrollIntoView({ behavior: "smooth" });
+}
+
+// ---- Sekmeler ----
+function sekme(sohbet) {
+  $("sekOzet").classList.toggle("aktif", !sohbet); $("sekSohbet").classList.toggle("aktif", sohbet);
+  $("ozetAlani").style.display = sohbet ? "none" : "block"; $("sohbetAlani").style.display = sohbet ? "block" : "none";
+}
+$("sekOzet").onclick = () => sekme(false); $("sekSohbet").onclick = () => sekme(true);
+
+// ---- Sohbet ----
+let gecmis = [];
+function mesajEkle(rol, metin) {
+  const d = document.createElement("div"); d.className = "msg " + rol; d.textContent = metin;
+  $("mesajlar").appendChild(d); $("mesajlar").scrollTop = $("mesajlar").scrollHeight; return d;
+}
+async function gonder(metin) {
+  metin = (metin || "").trim(); if (!metin) return;
+  $("sohbetHata").textContent = ""; $("mesaj").value = ""; $("gonderBtn").disabled = true;
+  mesajEkle("user", metin); gecmis.push({ role: "user", text: metin });
+  const bekle = mesajEkle("ai", "Düşünüyor...");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })), messages: gecmis }) });
+    const v = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
+    bekle.textContent = v.cevap; gecmis.push({ role: "ai", text: v.cevap });
+  } catch (e) { bekle.remove(); gecmis.pop(); $("sohbetHata").textContent = e.message; }
+  $("gonderBtn").disabled = false; $("mesajlar").scrollTop = $("mesajlar").scrollHeight;
+}
+$("gonderBtn").onclick = () => gonder($("mesaj").value);
+$("mesaj").addEventListener("keydown", e => { if (e.key === "Enter") gonder($("mesaj").value); });
+document.querySelectorAll("#oneri button").forEach(b => b.onclick = () => gonder(b.textContent));
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js">
+// ---- Sekmeler ----
+function sekme(sohbet) {
+  $("sekOzet").classList.toggle("aktif", !sohbet); $("sekSohbet").classList.toggle("aktif", sohbet);
+  $("ozetAlani").style.display = sohbet ? "none" : "block"; $("sohbetAlani").style.display = sohbet ? "block" : "none";
+}
+$("sekOzet").onclick = () => sekme(false); $("sekSohbet").onclick = () => sekme(true);
+
+// ---- Sohbet ----
+let gecmis = [];
+function mesajEkle(rol, metin) {
+  const d = document.createElement("div"); d.className = "msg " + rol; d.textContent = metin;
+  $("mesajlar").appendChild(d); $("mesajlar").scrollTop = $("mesajlar").scrollHeight; return d;
+}
+async function gonder(metin) {
+  metin = (metin || "").trim(); if (!metin) return;
+  $("sohbetHata").textContent = ""; $("mesaj").value = ""; $("gonderBtn").disabled = true;
+  mesajEkle("user", metin); gecmis.push({ role: "user", text: metin });
+  const bekle = mesajEkle("ai", "Düşünüyor...");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })), messages: gecmis }) });
+    const v = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
+    bekle.textContent = v.cevap; gecmis.push({ role: "ai", text: v.cevap });
+  } catch (e) { bekle.remove(); gecmis.pop(); $("sohbetHata").textContent = e.message; }
+  $("gonderBtn").disabled = false; $("mesajlar").scrollTop = $("mesajlar").scrollHeight;
+}
+$("gonderBtn").onclick = () => gonder($("mesaj").value);
+$("mesaj").addEventListener("keydown", e => { if (e.key === "Enter") gonder($("mesaj").value); });
+document.querySelectorAll("#oneri button").forEach(b => b.onclick = () => gonder(b.textContent));
+</script>
+<style>
+:root{--mor:#7c5cdb;--pembe:#ec4899;--mavi:#3b82f6;--turkuaz:#06b6d4;--sari:#fbbf24;--yazi:#1f2340;--gri:#6b7194;--cizgi:#e4e0f5}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--yazi);background:#faf8ff;line-height:1.6}
+.kap{max-width:920px;margin:0 auto;padding:0 20px}
+header{background:rgba(255,255,255,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--cizgi);position:sticky;top:0;z-index:5}
+header .kap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;text-decoration:none;color:var(--yazi)}
+nav a{margin-left:18px;color:var(--gri);text-decoration:none;font-size:15px;font-weight:500}
+nav a:hover{color:var(--mor)}
+.hero{text-align:center;padding:80px 0 70px;color:#fff;background:linear-gradient(135deg,#7c5cdb 0%,#ec4899 55%,#3b82f6 100%);position:relative;overflow:hidden}
+.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.14)}
+.hero:before{width:260px;height:260px;top:-80px;left:-60px}.hero:after{width:340px;height:340px;bottom:-160px;right:-80px}
+.hero .kap{position:relative;z-index:1}
+.hero h1{font-size:clamp(32px,6vw,52px);margin:14px 0 10px;line-height:1.15}
+.hero p{max-width:580px;margin:0 auto 28px;font-size:18px;opacity:.95}
+.biglogo{filter:drop-shadow(0 8px 16px rgba(0,0,0,.2))}
+.btn{display:inline-block;background:linear-gradient(135deg,var(--mor),var(--mavi));color:#fff;border:0;padding:14px 30px;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;box-shadow:0 6px 16px rgba(124,92,219,.35)}
+.btn:hover{transform:translateY(-1px)}.btn:disabled{opacity:.6;cursor:wait;transform:none}
+.hero .btn{background:#fff;color:var(--mor);box-shadow:0 8px 20px rgba(0,0,0,.2)}
+section{padding:54px 0}
+h2{font-size:30px;margin:0 0 6px}
+.alt{color:var(--gri);margin:0 0 22px}
+.adimlar{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:-34px;position:relative;z-index:2;padding-bottom:10px}
+.adim{border-radius:18px;padding:20px;color:#fff;box-shadow:0 10px 24px rgba(60,40,120,.15)}
+.adim b{font-size:30px;display:block}.adim span{opacity:.95}
+.a1{background:linear-gradient(135deg,#7c5cdb,#a78bfa)}.a2{background:linear-gradient(135deg,#ec4899,#f472b6)}.a3{background:linear-gradient(135deg,#06b6d4,#3b82f6)}
+.panel{background:#fff;border:1px solid var(--cizgi);border-radius:22px;padding:24px;box-shadow:0 10px 30px rgba(124,92,219,.1)}
+textarea{width:100%;min-height:200px;padding:16px;border:2px solid var(--cizgi);border-radius:14px;font:inherit;resize:vertical;background:#fdfcff}
+textarea:focus{outline:none;border-color:var(--mor)}
+.yukle{margin-top:14px;border:2px dashed #c4b5fd;background:linear-gradient(135deg,#f5f0ff,#eef6ff);border-radius:16px;padding:18px;text-align:center;cursor:pointer;color:var(--mor);font-weight:600}
+.yukle small{display:block;color:var(--gri);font-weight:400;margin-top:4px}
+.yukle.surukle{background:#ede9fe;border-color:var(--mor)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{background:#ede9fe;color:#5b3fc4;border-radius:20px;padding:5px 12px;font-size:14px;display:flex;align-items:center;gap:8px}
+.chip button{border:0;background:none;color:#5b3fc4;cursor:pointer;font-size:16px;padding:0}
+.satir{display:flex;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+.say{color:var(--gri);font-size:14px}
+.hata{color:#b91c1c;margin-top:12px;font-weight:500}
+#sonuc{display:none}
+.kart{border-radius:18px;padding:22px;margin-top:20px}
+.kart h3{margin:0 0 10px}
+.ozet{background:linear-gradient(135deg,#fff7d6,#ffe9f3);border:1px solid #fde68a}
+.ozet h3{color:#b45309}
+.sorular{background:linear-gradient(135deg,#e8f0ff,#ecfeff);border:1px solid #bfdbfe}
+.sorular h3{color:#1d4ed8}
+.soru{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:12px;padding:12px 14px;margin-top:10px;box-shadow:0 2px 8px rgba(59,130,246,.08)}
+.no{flex:none;width:30px;height:30px;border-radius:50%;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.rozet{display:inline-block;font-size:13px;padding:5px 12px;border-radius:20px;margin-top:18px}
+.ai{background:#dbeafe;color:#1d4ed8}.demo{background:#fef3c7;color:#92400e}
+.sekmeler{display:flex;gap:8px;margin-top:18px;background:#f1ecfd;padding:6px;border-radius:14px}
+.sekme{flex:1;border:0;background:none;padding:11px 8px;border-radius:10px;font:inherit;font-weight:700;color:var(--gri);cursor:pointer}
+.sekme.aktif{background:linear-gradient(135deg,var(--mor),var(--pembe));color:#fff;box-shadow:0 4px 12px rgba(124,92,219,.3)}
+.sohbet{display:none;margin-top:20px}
+.mesajlar{min-height:260px;max-height:460px;overflow-y:auto;padding:16px;background:linear-gradient(180deg,#fdfcff,#f3f0ff);border:1px solid var(--cizgi);border-radius:18px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:11px 15px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:linear-gradient(135deg,var(--mor),var(--mavi));color:#fff;border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:#fff;border:1px solid #ddd6fe;border-bottom-left-radius:4px}
+.oneri{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.oneri button{border:1px solid #c4b5fd;background:#fff;color:#5b3fc4;border-radius:20px;padding:6px 13px;font:inherit;font-size:14px;cursor:pointer}
+.oneri button:hover{background:#ede9fe}
+.gonder{display:flex;gap:10px;margin-top:12px}
+.gonder input{flex:1;padding:13px 16px;border:2px solid var(--cizgi);border-radius:14px;font:inherit}
+.gonder input:focus{outline:none;border-color:var(--mor)}
+.btn2{background:linear-gradient(135deg,var(--pembe),#f59e0b);box-shadow:0 6px 16px rgba(236,72,153,.35)}
+.test{background:linear-gradient(135deg,#f3e8ff,#ffe4f1);border:1px solid #f5c2e7}
+.test h3{color:#a21caf}
+.tsoru{background:#fff;border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 2px 8px rgba(168,85,247,.1)}
+.tbaslik{font-weight:700;margin:0 0 10px}
+.sec{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 14px;border:2px solid var(--cizgi);background:#fdfcff;border-radius:12px;font:inherit;cursor:pointer}
+.sec:hover{border-color:var(--mor);background:#f5f0ff}
+.sec.dogru{background:#dcfce7;border-color:#22c55e}
+.sec.yanlis{background:#fee2e2;border-color:#ef4444}
+.tsoru[data-bitti] .sec{cursor:default}
+.tacik{display:none;margin-top:10px;padding:10px 12px;border-radius:10px;background:#fef9c3;font-size:15px}
+.skor{margin-top:16px;font-size:20px;font-weight:800;text-align:center;color:#a21caf}
+.ozellikler{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:22px 0}
+.oz{background:#fff;border-radius:16px;padding:16px;box-shadow:0 6px 18px rgba(124,92,219,.12);border-top:5px solid var(--mor)}
+.oz:nth-child(2){border-color:var(--pembe)}.oz:nth-child(3){border-color:var(--mavi)}.oz:nth-child(4){border-color:var(--sari)}
+.oz b{display:block;margin-bottom:4px}
+.hakkimizda p{margin:0 0 14px}
+.hakkimizda{background:linear-gradient(135deg,#f1ecfd,#e0f2fe)}
+footer{text-align:center;color:var(--gri);padding:24px;font-size:14px}
+</style>
+</head>
+<body>
+<header><div class="kap">
+  <a class="logo" href="#"><svg width="36" height="36" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cdb"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><rect width="34" height="34" rx="9" fill="url(#g)"/><path d="M10 9h10l4 4v12H10z" fill="#fff"/><path d="M13 16h8M13 20h8" stroke="#7c5cdb" stroke-width="2" stroke-linecap="round"/></svg>NotCep</a>
+  <nav><a href="#ozetle">Özetle</a><a href="#hakkimizda">Hakkımızda</a></nav>
+</div></header>
+
+<div class="hero"><div class="kap">
+  <svg class="biglogo" width="76" height="76" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#fff"/><path d="M10 9h10l4 4v12H10z" fill="#7c5cdb"/><path d="M13 16h8M13 20h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+  <h1>Ders çalışmanın kolay yolu</h1>
+  <p>Notlarını yaz, yapıştır ya da defterinin fotoğrafını çek. NotCep saniyeler içinde kısa bir özet ve 5 tekrar sorusu hazırlasın.</p>
+  <a class="btn" href="#ozetle">Hemen Başla</a>
+</div></div>
+
+<div class="kap adimlar">
+  <div class="adim a1"><b>1</b><span>Notunu yapıştır veya PDF, Word, Excel, resim yükle</span></div>
+  <div class="adim a2"><b>2</b><span>"Notlarımı Özetle" butonuna bas</span></div>
+  <div class="adim a3"><b>3</b><span>Özeti oku, 5 soruyla kendini test et</span></div>
+</div>
+
+<section id="ozetle"><div class="kap">
+  <h2>Notlarını Özetle</h2>
+  <p class="alt">Yazı yapıştır veya dosya ekle. İkisini birlikte de kullanabilirsin.</p>
+  <div class="panel">
+    <textarea id="notlar" placeholder="Ders notlarını buraya yapıştır..."></textarea>
+    <div class="yukle" id="yukle">📎 Dosya seç, sürükle bırak ya da fotoğraf çek
+      <small>PDF · Word (.docx) · Excel (.xlsx) · TXT/CSV · Resim (JPG, PNG)</small></div>
+    <input type="file" id="dosya" hidden multiple accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,image/*">
+    <div class="chips" id="chips"></div>
+    <div class="sekmeler">
+      <button class="sekme aktif" id="sekOzet">📝 Notlarımı Özetle</button>
+      <button class="sekme" id="sekSohbet">💬 Yapay Zekâ ile Çalış</button>
+    </div>
+  </div>
+
+  <div id="ozetAlani">
+    <div class="satir"><button class="btn" id="ozetBtn">Notlarımı Özetle</button><button class="btn btn2" id="testBtn">🧪 Mini Test Hazırla</button><span class="say" id="say">0 karakter</span></div>
+    <div class="hata" id="hata"></div>
+    <div id="sonuc">
+      <div class="kart ozet"><h3>📝 Özet</h3><p id="ozet" style="margin:0"></p></div>
+      <div class="kart sorular"><h3>❓ Tekrar Soruları</h3><div id="sorular"></div></div>
+      <span class="rozet" id="rozet"></span>
+    </div>
+    <div id="testAlani"></div>
+  </div>
+
+  <div class="sohbet" id="sohbetAlani">
+    <p class="alt" style="margin-bottom:12px">Yukarıya eklediğin notları yapay zekâ okur. Ona soru sor, konuyu anlattır ya da seni sınasın.</p>
+    <div class="mesajlar" id="mesajlar"><div class="msg ai">Merhaba! 👋 Notlarını yukarıya ekle, sonra benimle çalışmaya başlayalım. Ne yapmak istersin?</div></div>
+    <div class="oneri" id="oneri">
+      <button>Bu konuyu bana basitçe anlat</button><button>Beni sınav gibi test et</button><button>En önemli noktaları listele</button><button>Anlamadığım yerleri örnekle açıkla</button>
+    </div>
+    <div class="gonder"><input id="mesaj" placeholder="Bir şey sor..." maxlength="2000"><button class="btn" id="gonderBtn">Gönder</button></div>
+    <div class="hata" id="sohbetHata"></div>
+  </div>
+</div></section>
+
+<section class="hakkimizda" id="hakkimizda"><div class="kap">
+  <h2>Hakkımızda</h2>
+  <p>NotCep, öğrencilerin uzun ve dağınık ders notlarını daha kısa, anlaşılır ve tekrar edilebilir hale getirmesi için hazırlanmış küçük bir yapay zekâ projesidir. Sınav haftasında onlarca sayfalık notu baştan okumak yerine, önce özetine bakmak, sonra kendini test etmek çok daha verimlidir. NotCep tam olarak bunu kolaylaştırır.</p>
+  <div class="ozellikler">
+    <div class="oz"><b>📝 Akıllı Özet</b>Notlarındaki önemli noktaları çıkarır, kısa bir özet hazırlar.</div>
+    <div class="oz"><b>❓ Tekrar Soruları</b>Konuyu ne kadar anladığını görmen için 5 açık uçlu soru üretir.</div>
+    <div class="oz"><b>🧪 Mini Test</b>Notlarından 4 şıklı bir test hazırlar; cevapladıkça doğru-yanlışı ve açıklamayı görürsün.</div>
+    <div class="oz"><b>💬 Yapay Zekâ ile Çalış</b>Notlarını yapay zekâya verip onunla sohbet ederek çalışırsın.</div>
+  </div>
+  <p>Notlarını yazabilir, yapıştırabilir ya da PDF, Word, Excel dosyası ve defter fotoğrafı yükleyebilirsin. Telefonda kamerayla fotoğraf çekip el yazılı notlarını bile okutabilirsin.</p>
+  <p><b>Nasıl çalışıyor?</b> NotCep, Google'ın Gemini adlı büyük dil modelini kullanır. Bu bir makine öğrenmesi modelidir: çok büyük miktarda metinden dilin kalıplarını öğrenmiştir ve notlarını "anlayıp" yeniden ifade edebilir. Model sana değil sunucuya bağlıdır, API anahtarı tarayıcıda hiç görünmez. Anahtar yokken site basit bir demo modunda çalışır. Bu mod gerçek yapay zekâ değildir, sadece kelime sıklığına bakarak önemli cümleleri seçer ve bu durum sitede açıkça belirtilir.</p>
+  <p>NotCep, Yapay Zekâ ve Makine Öğrenmesi dersi kapsamında bir okul projesi olarak geliştirilmiştir. Yapay zekâ hata yapabilir; önemli bilgileri ders kitabın veya hocanın notlarıyla kontrol etmeyi unutma.</p>
+</div></section>
+<footer>NotCep © 2026 – Okul projesi</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const notlar = $("notlar"), btn = $("ozetBtn"), dosya = $("dosya"), yukle = $("yukle");
+let gorseller = [];   // {ad, mime, data} -> yapay zekâya gider (resim/PDF)
+const renkler = ["#7c5cdb", "#ec4899", "#3b82f6", "#06b6d4", "#f59e0b"];
+
+notlar.addEventListener("input", () => $("say").textContent = notlar.value.length + " karakter");
+yukle.addEventListener("click", () => dosya.click());
+dosya.addEventListener("change", () => { dosyalariEkle(dosya.files); dosya.value = ""; });
+["dragover", "dragenter"].forEach(e => yukle.addEventListener(e, ev => { ev.preventDefault(); yukle.classList.add("surukle"); }));
+["dragleave", "drop"].forEach(e => yukle.addEventListener(e, ev => { ev.preventDefault(); yukle.classList.remove("surukle"); }));
+yukle.addEventListener("drop", ev => dosyalariEkle(ev.dataTransfer.files));
+
+function chipleriCiz() {
+  $("chips").innerHTML = "";
+  gorseller.forEach((g, i) => {
+    const c = document.createElement("span"); c.className = "chip";
+    c.textContent = (g.mime === "application/pdf" ? "📄 " : "🖼️ ") + g.ad + " ";
+    const x = document.createElement("button"); x.textContent = "✕"; x.onclick = () => { gorseller.splice(i, 1); chipleriCiz(); };
+    c.appendChild(x); $("chips").appendChild(c);
+  });
+}
+function base64(buf) { let s = ""; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); }
+function kucukResim(file) { // büyük fotoğrafları küçült
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const o = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = img.width * o; c.height = img.height * o; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
+    };
+    img.onerror = () => no(new Error("Resim açılamadı."));
+    img.src = url;
+  });
+}
+function metneEkle(t) { notlar.value += (notlar.value ? "\n\n" : "") + t.trim(); notlar.dispatchEvent(new Event("input")); }
+
+async function dosyalariEkle(liste) {
+  $("hata").textContent = "";
+  for (const f of liste) {
+    const ad = f.name, uz = ad.split(".").pop().toLowerCase();
+    try {
+      if (f.type.startsWith("image/")) gorseller.push({ ad, mime: "image/jpeg", data: await kucukResim(f) });
+      else if (uz === "pdf") {
+        if (f.size > 3 * 1024 * 1024) throw new Error(ad + " 3 MB'dan büyük, daha küçük bir PDF dene.");
+        gorseller.push({ ad, mime: "application/pdf", data: base64(await f.arrayBuffer()) });
+      }
+      else if (uz === "docx") metneEkle((await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() })).value);
+      else if (uz === "xlsx" || uz === "xls") {
+        const wb = XLSX.read(await f.arrayBuffer());
+        wb.SheetNames.forEach(n => metneEkle(n + ":\n" + XLSX.utils.sheet_to_csv(wb.Sheets[n])));
+      }
+      else if (uz === "txt" || uz === "csv") metneEkle(await f.text());
+      else throw new Error(ad + " desteklenmiyor.");
+    } catch (e) { $("hata").textContent = e.message; }
+  }
+  chipleriCiz();
+}
+
+btn.addEventListener("click", async () => {
+  const hata = $("hata"), sonuc = $("sonuc");
+  hata.textContent = ""; sonuc.style.display = "none";
+  btn.disabled = true; btn.textContent = "Özetleniyor...";
+  try {
+    const r = await fetch("/api/summarize", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })) }) });
+    const v = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
+    $("ozet").textContent = v.ozet;
+    $("sorular").innerHTML = "";
+    v.sorular.forEach((s, i) => {
+      const d = document.createElement("div"); d.className = "soru";
+      const n = document.createElement("span"); n.className = "no"; n.textContent = i + 1; n.style.background = renkler[i % 5];
+      const t = document.createElement("span"); t.textContent = s;
+      d.append(n, t); $("sorular").appendChild(d);
+    });
+    const rz = $("rozet");
+    rz.className = "rozet " + (v.mod === "ai" ? "ai" : "demo");
+    rz.textContent = v.mod === "ai" ? "Gerçek yapay zekâ ile oluşturuldu (Google Gemini)" : "Demo modu: gerçek yapay zekâ değil, basit bir kelime-sıklığı yöntemi kullanıldı";
+    sonuc.style.display = "block"; sonuc.scrollIntoView({ behavior: "smooth" });
+  } catch (e) { hata.textContent = e.message; }
+  btn.disabled = false; btn.textContent = "Notlarımı Özetle";
+});
+
+// ---- Sekmeler ----
+function sekme(sohbet) {
+  $("sekOzet").classList.toggle("aktif", !sohbet); $("sekSohbet").classList.toggle("aktif", sohbet);
+  $("ozetAlani").style.display = sohbet ? "none" : "block"; $("sohbetAlani").style.display = sohbet ? "block" : "none";
+}
+$("sekOzet").onclick = () => sekme(false); $("sekSohbet").onclick = () => sekme(true);
+
+// ---- Sohbet ----
+let gecmis = [];
+function mesajEkle(rol, metin) {
+  const d = document.createElement("div"); d.className = "msg " + rol; d.textContent = metin;
+  $("mesajlar").appendChild(d); $("mesajlar").scrollTop = $("mesajlar").scrollHeight; return d;
+}
+async function gonder(metin) {
+  metin = (metin || "").trim(); if (!metin) return;
+  $("sohbetHata").textContent = ""; $("mesaj").value = ""; $("gonderBtn").disabled = true;
+  mesajEkle("user", metin); gecmis.push({ role: "user", text: metin });
+  const bekle = mesajEkle("ai", "Düşünüyor...");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: notlar.value, files: gorseller.map(g => ({ mime: g.mime, data: g.data })), messages: gecmis }) });
+    const v = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(v.hata || "Dosyalar çok büyük olabilir, daha az/küçük dosya dene.");
+    bekle.textContent = v.cevap; gecmis.push({ role: "ai", text: v.cevap });
+  } catch (e) { bekle.remove(); gecmis.pop(); $("sohbetHata").textContent = e.message; }
+  $("gonderBtn").disabled = false; $("mesajlar").scrollTop = $("mesajlar").scrollHeight;
+}
+$("gonderBtn").onclick = () => gonder($("mesaj").value);
+$("mesaj").addEventListener("keydown", e => { if (e.key === "Enter") gonder($("mesaj").value); });
+document.querySelectorAll("#oneri button").forEach(b => b.onclick = () => gonder(b.textContent));
+</script>
+</body>
+</html>
