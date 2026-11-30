@@ -7,7 +7,7 @@ async function geminiOzet(text, files) {
     "ve konuyla ilgili tam 5 tekrar sorusu hazırla. Ekte görsel/PDF varsa içindeki yazıları (el yazısı dahil) oku ve onları da kullan. " +
     'Sadece şu JSON biçiminde cevap ver: {"ozet":"...","sorular":["...","...","...","...","..."]}\n\nDERS NOTLARI:\n' + (text || "(Notlar ekteki dosyalarda)");
   const parts = [{ text: prompt }, ...files.map(f => ({ inline_data: { mime_type: f.mime, data: f.data } }))];
-  const { metin } = await cagir({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json" } });
+  const { metin } = await cagir({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: { ozet: { type: "STRING" }, sorular: { type: "ARRAY", items: { type: "STRING" } } }, required: ["ozet", "sorular"] } } });
   const out = JSON.parse(metin.replace(/^```json|```$/g, "").trim());
   if (!out.ozet || !Array.isArray(out.sorular)) throw new Error("Beklenmeyen cevap");
   return { ozet: String(out.ozet), sorular: out.sorular.slice(0, 5).map(String), mod: "ai" };
